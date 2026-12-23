@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
 import type { NormalizedMessage, SendInput, SendOptions } from "@larksuiteoapi/node-sdk";
 import type { ChannelBlock, ChannelContent } from "../src/content.js";
 import { ChannelMessage } from "../src/message.js";
@@ -13,6 +14,7 @@ interface FakeSdk {
   readonly sent: Array<{ target: string; input: SendInput; options?: SendOptions }>;
   readonly updates: Array<{ messageId: string; card: object }>;
   readonly images: Uint8Array[];
+  readonly messageResourceGets: Array<{ path: { message_id: string; file_key: string }; params: { type: string } }>;
   connectCount: number;
   disconnectCount: number;
 }
@@ -22,6 +24,7 @@ function createFakeSdk(): FakeSdk {
   const sent: Array<{ target: string; input: SendInput; options?: SendOptions }> = [];
   const updates: Array<{ messageId: string; card: object }> = [];
   const images: Uint8Array[] = [];
+  const messageResourceGets: FakeSdk["messageResourceGets"] = [];
   const state = { connectCount: 0, disconnectCount: 0 };
 
   const sdk = {
@@ -32,6 +35,16 @@ function createFakeSdk(): FakeSdk {
             create: async (payload: { data: { image: Buffer } }) => {
               images.push(Buffer.from(payload.data.image));
               return { image_key: `img_${images.length}` };
+            },
+          },
+          messageResource: {
+            get: async (payload: { path: { message_id: string; file_key: string }; params: { type: string } }) => {
+              messageResourceGets.push(payload);
+              return {
+                headers: {},
+                writeFile: async () => undefined,
+                getReadableStream: () => Readable.from([Buffer.from(`resource:${payload.path.file_key}`)]),
+              };
             },
           },
         },
@@ -76,6 +89,7 @@ function createFakeSdk(): FakeSdk {
     sent,
     updates,
     images,
+    messageResourceGets,
     get connectCount() {
       return state.connectCount;
     },
@@ -293,4 +307,17 @@ test("renderLarkBlocks enforces Lark table limits", async () => {
     renderLarkBlocks(Array.from({ length: 6 }, () => table), { uploadImage: async () => "unused" }),
     /at most five tables/,
   );
+});
+
+test("LarkChannel downloads received message images through the message resource endpoint", async () => {
+  const fake = createFakeSdk();
+  const channel = new LarkChannel({ appId: "cli_test", appSecret: "secret_test", sdk: fake.sdk });
+
+  const bytes = await channel.downloadMessageResource("om_1", "img_from_message", "image");
+
+  assert.equal(bytes.toString(), "resource:img_from_message");
+  assert.deepEqual(fake.messageResourceGets, [{
+    path: { message_id: "om_1", file_key: "img_from_message" },
+    params: { type: "image" },
+  }]);
 });

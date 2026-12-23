@@ -329,6 +329,27 @@ export class LarkChannel extends Channel<LarkContent> {
   downloadResource(fileKey: string, type: "image" | "file"): Promise<Buffer> {
     return this.#sdk.downloadResource(fileKey, type);
   }
+  /**
+   * Downloads an image/file that belongs to a received message. Use this for
+   * message resources: their file_key is scoped to the message, so the
+   * app-level image.get/file.get endpoints reject them with 400.
+   */
+  async downloadMessageResource(
+    messageId: string,
+    fileKey: string,
+    type: "image" | "file",
+  ): Promise<Buffer> {
+    const response = await this.rawClient.im.v1.messageResource.get({
+      path: { message_id: messageId, file_key: fileKey },
+      params: { type },
+    });
+    const chunks: Buffer[] = [];
+    for await (const chunk of response.getReadableStream()) {
+      chunks.push(Buffer.from(chunk as Uint8Array));
+    }
+    return Buffer.concat(chunks);
+  }
+
 
   async downloadAttachment(attachment: ChannelAttachment): Promise<Uint8Array> {
     const type = attachment.kind === "image" || attachment.kind === "sticker" ? "image" : "file";
