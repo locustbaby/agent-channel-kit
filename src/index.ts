@@ -1,5 +1,5 @@
 export { Channel } from "./channel.js";
-export type { ChannelCapabilities, ChannelSendOptions, SentMessage } from "./channel.js";
+export type { AnyChannel, ChannelCapabilities, ChannelSendOptions, SentMessage } from "./channel.js";
 export { ChannelMessage } from "./message.js";
 export type {
   ChannelAction,
@@ -25,5 +25,6 @@ export type {
   ChannelTableCell,
 } from "./content.js";
 export type { ChannelEventMap } from "./events.js";
+export { markdownToBlocks } from "./markdown.js";
 export { ChannelPlugin } from "./plugin.js";
 export type { ChannelPluginOptions } from "./plugin.js";

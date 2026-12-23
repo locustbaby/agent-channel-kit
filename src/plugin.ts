@@ -1,8 +1,8 @@
-import type { Channel } from "./channel.js";
+import type { AnyChannel } from "./channel.js";
 import { ChannelEventSource } from "./event-source.js";
 
 export interface ChannelPluginOptions {
-  readonly channels: readonly Channel[];
+  readonly channels: readonly AnyChannel[];
 }
 
 /**
@@ -13,7 +13,7 @@ export interface ChannelPluginOptions {
  * without changing the Channel/provider contract.
  */
 export class ChannelPlugin extends ChannelEventSource {
-  readonly channels: readonly Channel[];
+  readonly channels: readonly AnyChannel[];
   #started = false;
   #starting: Promise<void> | undefined;
 
@@ -51,7 +51,7 @@ export class ChannelPlugin extends ChannelEventSource {
     if (this.#starting !== undefined) return this.#starting;
 
     const starting = (async () => {
-      const started: Channel[] = [];
+      const started: AnyChannel[] = [];
       try {
         for (const channel of this.channels) {
           await channel.start();

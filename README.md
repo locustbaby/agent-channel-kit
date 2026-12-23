@@ -48,7 +48,7 @@ await channels.start();
 
 ### `Channel`
 
-An abstract base class implemented by every provider:
+An abstract base class implemented by every provider. Its output type is a type parameter, `Channel<TContent>`:
 
 - `start()` / `stop()` — connection lifecycle
 - `send(target, content, options?)` — send a message; returns `{ messageId }`
@@ -59,6 +59,11 @@ An abstract base class implemented by every provider:
 
 Each channel exposes `capabilities`, including whether it supports edits, reactions, threads,
 attachments and which rich content blocks it can render.
+
+`ChannelContent` is the default portable content type. A provider declares its own content type
+and associates it with its channel: `LarkChannel extends Channel<LarkContent>`, where
+`LarkContent = ChannelContent | LarkSendInput`. Another provider can define `WeComContent` or
+`SlackContent` without forcing its output into a lowest common denominator shape.
 
 ### `ChannelMessage`
 
@@ -105,6 +110,20 @@ The AST also includes `text`, `code`, `keyValue` and `divider`. `{ markdown: "..
   Unsupported blocks are rejected by the adapter or must be degraded by the caller.
 - `{ provider: "lark", data: ... }` is an escape hatch for provider-native payloads. Prefer
   the portable blocks.
+
+### Formatting Markdown
+
+Use the built-in Markdown bridge to turn ordinary model output into portable blocks before an
+update. GFM tables become native table blocks; fenced code blocks are preserved:
+
+```ts
+import { markdownToBlocks } from "agent-channel-kit";
+
+await lark.update(messageId, { blocks: markdownToBlocks(finalMarkdown) });
+```
+
+The same helper can be used with `send`. It only translates recognized Markdown structures;
+unrecognized content stays in a Markdown block and is handled by the provider adapter.
 
 ## Lark adapter
 

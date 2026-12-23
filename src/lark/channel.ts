@@ -53,6 +53,9 @@ export type LarkChannelOptions = SdkLarkChannelOptions & {
   readonly sdk?: LarkSdkChannel;
 };
 
+/** Outgoing content accepted by the Lark channel (portable blocks or Lark-native input). */
+export type LarkContent = ChannelContent | SendInput;
+
 const CAPABILITIES: ChannelCapabilities = Object.freeze({
   editMessages: true,
   reactions: true,
@@ -151,7 +154,7 @@ function isSdkSendInput(content: Record<string, unknown>): boolean {
  * official SDK channel. This class maps its events to the portable Channel API
  * and maps portable content blocks to Card JSON 2.0.
  */
-export class LarkChannel extends Channel {
+export class LarkChannel extends Channel<LarkContent> {
   readonly id: string;
   readonly provider = "lark";
   readonly capabilities = CAPABILITIES;
@@ -236,7 +239,7 @@ export class LarkChannel extends Channel {
 
   override async send(
     target: string,
-    content: ChannelContent | SendInput,
+    content: LarkContent,
     options?: ChannelSendOptions | SendOptions,
   ): Promise<SentMessage> {
     const input = await this.#toSdkInput(content);
@@ -247,7 +250,7 @@ export class LarkChannel extends Channel {
     };
   }
 
-  async #toSdkInput(content: ChannelContent | SendInput): Promise<SendInput> {
+  async #toSdkInput(content: LarkContent): Promise<SendInput> {
     if (typeof content === "string") return { text: content };
     const value = toJsonObject(content, "Channel content");
     if ("provider" in value) {
@@ -282,12 +285,12 @@ export class LarkChannel extends Channel {
     return imageKey;
   }
 
-  override async update(messageId: string, content: ChannelContent | SendInput): Promise<void> {
+  override async update(messageId: string, content: LarkContent): Promise<void> {
     const card = await this.#toCard(content);
     await this.#sdk.updateCard(messageId, card);
   }
 
-  async #toCard(content: ChannelContent | SendInput): Promise<object> {
+  async #toCard(content: LarkContent): Promise<object> {
     if (typeof content === "string") return markdownCard(content);
     const value = toJsonObject(content, "Channel content");
     if ("provider" in value) {

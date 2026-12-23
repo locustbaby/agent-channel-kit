@@ -260,7 +260,7 @@ test("renderLarkBlocks renders text, code, key/value, divider and image key bloc
     uploadImage: async () => {
       throw new Error("key sources must not upload");
     },
-  }) as { schema: string; body: { elements: Array<Record<string, unknown>> } };
+  });
 
   assert.equal(card.schema, "2.0");
   assert.equal(card.body.elements.length, 6);

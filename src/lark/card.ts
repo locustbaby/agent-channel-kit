@@ -4,6 +4,21 @@ export interface LarkCardRenderOptions {
   readonly uploadImage: (source: ChannelImageSource) => Promise<string>;
 }
 
+/** One element inside a Lark Card JSON 2.0 body. */
+export interface LarkCardElement {
+  readonly tag: string;
+  readonly [key: string]: unknown;
+}
+
+/** The Lark-native output produced by the formatter and accepted by LarkChannel. */
+export interface LarkCard {
+  readonly schema: "2.0";
+  readonly config?: Readonly<Record<string, unknown>>;
+  readonly body: {
+    readonly elements: readonly LarkCardElement[];
+  };
+}
+
 function codeBlock(text: string, language?: string): string {
   const longestRun = (text.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
   const fence = "`".repeat(Math.max(3, longestRun + 1));
@@ -25,7 +40,7 @@ function cellValue(value: ChannelTableCell, column: ChannelTableColumn): string 
 
 function tableElement(
   block: Extract<ChannelBlock, { type: "table" }>,
-): object {
+): LarkCardElement {
   if (block.columns.length === 0) throw new RangeError("A table block needs at least one column");
   if (block.columns.length > 50) throw new RangeError("Lark tables support at most 50 columns");
   const columns = block.columns.map((column) => ({
@@ -58,8 +73,8 @@ function tableElement(
 export async function renderLarkBlocks(
   blocks: readonly ChannelBlock[],
   options: LarkCardRenderOptions,
-): Promise<object> {
-  const elements: object[] = [];
+): Promise<LarkCard> {
+  const elements: LarkCardElement[] = [];
   let tableCount = 0;
 
   for (const block of blocks) {
@@ -115,7 +130,7 @@ export async function renderLarkBlocks(
   return { schema: "2.0", body: { elements } };
 }
 
-export function markdownCard(markdown: string): object {
+export function markdownCard(markdown: string): LarkCard {
   return {
     schema: "2.0",
     config: { wide_screen_mode: true },
