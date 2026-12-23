@@ -22,28 +22,23 @@ export abstract class ChannelEventSource {
     };
   }
 
-  protected emit<K extends EventName>(event: K, ...args: Parameters<ChannelEventMap[K]>): void {
+  protected async emit<K extends EventName>(event: K, ...args: Parameters<ChannelEventMap[K]>): Promise<void> {
     const listeners = this.emitter.listeners(event as string) as unknown as ChannelEventMap[K][];
     for (const listener of listeners) {
       try {
         const invoke = listener as unknown as (...listenerArgs: unknown[]) => unknown;
-        const result = invoke(...(args as unknown[]));
-        if (result instanceof Promise) {
-          if (event === "error") result.catch(() => {});
-          else result.catch((error: unknown) => this.emitListenerError(error));
-        }
+        await invoke(...(args as unknown[]));
       } catch (error: unknown) {
-        if (event !== "error") this.emitListenerError(error);
+        if (event !== "error") await this.emitListenerError(error);
       }
     }
   }
 
-  private emitListenerError(error: unknown): void {
+  private async emitListenerError(error: unknown): Promise<void> {
     const listeners = this.emitter.listeners("error") as unknown as ChannelEventMap["error"][];
     for (const listener of listeners) {
       try {
-        const result = listener(error) as unknown;
-        if (result instanceof Promise) result.catch(() => {});
+        await listener(error);
       } catch {
         // A failing error listener must not create another unhandled rejection.
       }

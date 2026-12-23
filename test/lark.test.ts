@@ -211,6 +211,22 @@ test("LarkChannel sends image blocks by uploading the bytes", async () => {
   assert.equal(input.card.body.elements[0]?.img_key, "img_1");
 });
 
+test("LarkChannel returns the listener promise so the SDK waits for async handling", async () => {
+  const fake = createFakeSdk();
+  const channel = new LarkChannel({ appId: "cli_test", appSecret: "secret_test", sdk: fake.sdk });
+  let finished = false;
+  channel.on("message", async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    finished = true;
+  });
+
+  const handler = fake.emitter.listeners("message")[0] as (message: NormalizedMessage) => Promise<void>;
+  const pending = handler(normalized());
+  assert.equal(finished, false);
+  await pending;
+  assert.equal(finished, true);
+});
+
 test("LarkChannel.update writes a card and start/stop emits connection states", async () => {
   const fake = createFakeSdk();
   const channel = new LarkChannel({ id: "lark:test", appId: "cli_test", appSecret: "secret_test", sdk: fake.sdk });

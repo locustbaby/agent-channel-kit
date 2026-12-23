@@ -26,7 +26,7 @@ import type {
   ChannelRejectedEvent,
 } from "../message.js";
 import { ChannelMessage } from "../message.js";
-import type { ChannelBlock, ChannelImageSource } from "../content.js";
+import type { ChannelBlock, ChannelContent, ChannelImageSource } from "../content.js";
 import { renderLarkBlocks, markdownCard } from "./card.js";
 
 export type LarkSdkChannel = Pick<
@@ -170,10 +170,10 @@ export class LarkChannel extends Channel {
 
   #subscribe(): void {
     this.#sdk.on("message", (message) => {
-      this.emit("message", normalizeMessage(message, this.id));
+      return this.emit("message", normalizeMessage(message, this.id));
     });
     this.#sdk.on("cardAction", (event) => {
-      this.emit("action", actionEvent(event, this.id));
+      return this.emit("action", actionEvent(event, this.id));
     });
     this.#sdk.on("reaction", (event) => {
       const mapped: ChannelReactionEvent = {
@@ -184,7 +184,7 @@ export class LarkChannel extends Channel {
         action: event.action,
         providerData: event,
       };
-      this.emit("reaction", mapped);
+      return this.emit("reaction", mapped);
     });
     this.#sdk.on("botAdded", (event) => {
       const mapped: ChannelJoinedEvent = {
@@ -194,7 +194,7 @@ export class LarkChannel extends Channel {
         botName: event.botName,
         providerData: event,
       };
-      this.emit("joined", mapped);
+      return this.emit("joined", mapped);
     });
     this.#sdk.on("reject", (event) => {
       const mapped: ChannelRejectedEvent = {
@@ -205,38 +205,38 @@ export class LarkChannel extends Channel {
         reason: event.reason,
         providerData: event,
       };
-      this.emit("rejected", mapped);
+      return this.emit("rejected", mapped);
     });
     this.#sdk.on("error", (error) => this.emit("error", error));
     this.#sdk.on("reconnecting", () => {
-      this.#connection("reconnecting");
+      return this.#connection("reconnecting");
     });
     this.#sdk.on("reconnected", () => {
-      this.#connection("reconnected");
+      return this.#connection("reconnected");
     });
   }
 
-  #connection(state: ChannelConnectionStateEvent["state"]): void {
-    this.emit("connectionState", { channelId: this.id, state });
+  #connection(state: ChannelConnectionStateEvent["state"]): Promise<void> {
+    return this.emit("connectionState", { channelId: this.id, state });
   }
 
   async start(): Promise<void> {
     if (this.#started) return;
     await this.#sdk.connect();
     this.#started = true;
-    this.#connection("connected");
+    await this.#connection("connected");
   }
 
   async stop(): Promise<void> {
     if (!this.#started) return;
     await this.#sdk.disconnect();
     this.#started = false;
-    this.#connection("disconnected");
+    await this.#connection("disconnected");
   }
 
   override async send(
     target: string,
-    content: unknown,
+    content: ChannelContent | SendInput,
     options?: ChannelSendOptions | SendOptions,
   ): Promise<SentMessage> {
     const input = await this.#toSdkInput(content);
@@ -247,7 +247,7 @@ export class LarkChannel extends Channel {
     };
   }
 
-  async #toSdkInput(content: unknown): Promise<SendInput> {
+  async #toSdkInput(content: ChannelContent | SendInput): Promise<SendInput> {
     if (typeof content === "string") return { text: content };
     const value = toJsonObject(content, "Channel content");
     if ("provider" in value) {
@@ -282,12 +282,12 @@ export class LarkChannel extends Channel {
     return imageKey;
   }
 
-  override async update(messageId: string, content: unknown): Promise<void> {
+  override async update(messageId: string, content: ChannelContent | SendInput): Promise<void> {
     const card = await this.#toCard(content);
     await this.#sdk.updateCard(messageId, card);
   }
 
-  async #toCard(content: unknown): Promise<object> {
+  async #toCard(content: ChannelContent | SendInput): Promise<object> {
     if (typeof content === "string") return markdownCard(content);
     const value = toJsonObject(content, "Channel content");
     if ("provider" in value) {
