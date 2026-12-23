@@ -191,6 +191,31 @@ interpolates user text into prose, so a message cannot close a section by contai
 the final block-rich update and its Markdown fallback. Long final replies are sent as one
 separate Markdown message. The default block formatter is `markdownToBlocks`.
 
+## Portability contract
+
+Agent-facing code should use only these provider-neutral contracts. Provider SDK types stay
+inside the adapter (`lark/`, and future `slack/`, `wecom/`, ... modules).
+
+| Contract | What it fixes |
+|---|---|
+| `Channel<TContent>` | adapter lifecycle (`start`/`stop`), `capabilities`, `send`/`update`, optional reactions/download; `TContent` always includes portable `ChannelContent` so callers can send blocks everywhere |
+| `ChannelPlugin` | one agent-facing facade over providers: `start`/`stop`, typed events, `messages()` feed and `conversation()` |
+| `ChannelMessage` | stable inbound fields: `id`, `channelId`, `conversationId`, `conversationKind`, `senderId`, `senderName?`, `senderType?`, `text`, `contentType?`, `blocks`, `attachments`, `replyToId?`, `rootId?`, `threadId?`, `timestamp?`, `mentions`, `providerData?` |
+| `ChannelContent` / `ChannelBlock` | portable outbound content: `text`, `markdown`, `code`, `table`, `image`, `keyValue`, `divider` |
+| `ConversationRef` / `ConversationHandle` | stable conversation identity and independent `send`/`reply`/`update`/`stream` calls |
+| `ChannelCapabilities` | which optional operations a provider supports (`editMessages`, `reactions`, `threads`, `attachments`, `actions`, `richBlocks`) |
+
+Rules for adapters:
+
+- fill the fixed `ChannelMessage` fields; provider-specific data belongs only in `providerData`
+- accept portable `ChannelContent` in `send`/`update` unconditionally
+- advertise unsupported features via `capabilities` and omit optional methods instead of throwing surprises
+- do not let SDK ids, card JSON or raw events leak into the prompt: use `PromptEnvelope` and
+  `promptContextFromMessage`
+
+`ChannelMessage.contentType` is an optional opaque label from the provider (for example
+`text`, `post` or `image`); `ChannelMessage.blocks` remains the canonical agent-facing content.
+
 ## Lark adapter
 
 `LarkChannel` is a thin wrapper over the official `@larksuiteoapi/node-sdk` channel:

@@ -1,6 +1,6 @@
-import type { ChannelConversationKind, ChannelMention, ChannelMessage } from "../message.js";
+import type { ChannelConversationKind, ChannelMention, ChannelMessage, ChannelSenderType } from "../message.js";
 
-export type PromptActorType = "user" | "bot" | "system" | "unknown";
+export type PromptActorType = ChannelSenderType;
 
 export interface PromptActor {
   readonly id: string;

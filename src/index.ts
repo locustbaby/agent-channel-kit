@@ -14,6 +14,7 @@ export type {
   ChannelMessageInit,
   ChannelReactionEvent,
   ChannelRejectedEvent,
+  ChannelSenderType,
 } from "./message.js";
 export type {
   ChannelBlock,

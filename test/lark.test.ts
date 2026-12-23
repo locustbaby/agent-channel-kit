@@ -150,6 +150,7 @@ test("LarkChannel normalizes messages and attachments into ChannelMessage", () =
   assert.equal(message.senderId, "ou_sender");
   assert.equal(message.senderName, "Example User");
   assert.equal(message.text, "hello");
+  assert.equal(message.contentType, "text");
   assert.equal(message.threadId, "omt_thread");
   assert.equal(message.attachments.length, 2);
   assert.deepEqual(message.attachments[0], {

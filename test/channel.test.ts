@@ -193,6 +193,8 @@ test("ConversationHandle sends independently and replies in the message's thread
     text: "hello",
   });
   const handle = plugin.conversation(message);
+  const byRef = plugin.conversation({ channelId: "one", conversationId: "oc_1", threadId: "omt_1" });
+  assert.equal(byRef.key, handle.key);
 
   await handle.reply(message, { markdown: "reply" });
   assert.deepEqual(channel.sends.at(-1), {

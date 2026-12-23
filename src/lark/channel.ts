@@ -88,6 +88,7 @@ function normalizeMessage(message: NormalizedMessage, channelId: string): Channe
     senderId: message.senderId,
     senderName: message.senderName,
     text: message.content,
+    contentType: message.rawContentType,
     blocks: message.content === "" ? [] : [{ type: "text", text: message.content }],
     attachments: message.resources.map((resource) => ({
       id: resource.fileKey,

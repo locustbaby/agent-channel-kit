@@ -2,7 +2,12 @@ import type { AnyChannel } from "./channel.js";
 import type { ChannelMessage } from "./message.js";
 import { ChannelEventSource } from "./event-source.js";
 import { MessageFeed, type ChannelMessageFeed } from "./feed.js";
-import { ConversationHandle, conversationRefFromMessage, type ConversationChannel } from "./chat/conversation.js";
+import {
+  ConversationHandle,
+  conversationRefFromMessage,
+  type ConversationChannel,
+  type ConversationRef,
+} from "./chat/conversation.js";
 
 export interface ChannelPluginOptions {
   readonly channels: readonly AnyChannel[];
@@ -53,11 +58,17 @@ export class ChannelPlugin extends ChannelEventSource {
     return new MessageFeed(this, filter);
   }
 
-  /** Address one conversation so a higher-level plugin can send independently. */
-  conversation(message: ChannelMessage): ConversationHandle {
-    const channel = this.channels.find((candidate) => candidate.id === message.channelId);
-    if (channel === undefined) throw new TypeError(`Unknown channel: ${message.channelId}`);
-    return new ConversationHandle(channel as unknown as ConversationChannel, conversationRefFromMessage(message));
+  /**
+   * Address one conversation so a higher-level plugin can send independently.
+   * It accepts either an inbound message or an explicit conversation reference.
+   */
+  conversation(message: ChannelMessage): ConversationHandle;
+  conversation(ref: ConversationRef): ConversationHandle;
+  conversation(target: ChannelMessage | ConversationRef): ConversationHandle {
+    const ref = "senderId" in target ? conversationRefFromMessage(target) : target;
+    const channel = this.channels.find((candidate) => candidate.id === ref.channelId);
+    if (channel === undefined) throw new TypeError(`Unknown channel: ${ref.channelId}`);
+    return new ConversationHandle(channel as unknown as ConversationChannel, ref);
   }
 
   get started(): boolean {

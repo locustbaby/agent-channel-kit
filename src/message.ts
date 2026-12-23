@@ -1,6 +1,7 @@
 import type { ChannelBlock } from "./content.js";
 
 export type ChannelConversationKind = "direct" | "group" | "thread" | "broadcast" | "unknown";
+export type ChannelSenderType = "user" | "bot" | "system" | "unknown";
 export type ChannelAttachmentKind = "image" | "file" | "audio" | "video" | "sticker" | "other";
 
 /** Resource reference from an inbound message. Bytes are fetched separately. */
@@ -26,7 +27,11 @@ export interface ChannelMessageInit {
   readonly conversationKind?: ChannelConversationKind;
   readonly senderId: string;
   readonly senderName?: string;
+  readonly senderType?: ChannelSenderType;
+  /** Provider-neutral normalized text content. */
   readonly text: string;
+  /** Optional provider message-type label, e.g. "text", "image" or "post". */
+  readonly contentType?: string;
   readonly blocks?: readonly ChannelBlock[];
   readonly attachments?: readonly ChannelAttachment[];
   readonly replyToId?: string;
@@ -45,7 +50,11 @@ export class ChannelMessage {
   readonly conversationKind: ChannelConversationKind;
   readonly senderId: string;
   readonly senderName?: string;
+  readonly senderType?: ChannelSenderType;
+  /** Provider-neutral normalized text content. */
   readonly text: string;
+  /** Optional provider message-type label, e.g. "text", "image" or "post". */
+  readonly contentType?: string;
   readonly blocks: readonly ChannelBlock[];
   readonly attachments: readonly ChannelAttachment[];
   readonly replyToId?: string;
@@ -63,7 +72,9 @@ export class ChannelMessage {
     this.conversationKind = init.conversationKind ?? "unknown";
     this.senderId = init.senderId;
     this.senderName = init.senderName;
+    this.senderType = init.senderType;
     this.text = init.text;
+    this.contentType = init.contentType;
     this.blocks = Object.freeze([...(init.blocks ?? [])]);
     this.attachments = Object.freeze([...(init.attachments ?? [])]);
     this.replyToId = init.replyToId;
