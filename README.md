@@ -1,0 +1,144 @@
+# agent-channel-kit
+
+Provider-neutral messaging channel abstractions with a first-party Lark/Feishu adapter.
+
+The kit defines a small, class-based entry point for inbound messages, outgoing content,
+interactive actions and connection lifecycle. A provider adapter owns the wire protocol;
+application code consumes normalized messages and never imports provider SDK event types.
+
+**Status:** `0.1.0` — core channel abstraction, channel plugin entry and the Lark adapter.
+Durable routing, approvals, identity mapping and full rich-card coverage are follow-up work.
+
+## Install
+
+```sh
+npm install agent-channel-kit @larksuiteoapi/node-sdk
+```
+
+Node.js 22 or newer is required. The SDK is only needed when using the `agent-channel-kit/lark`
+entry point.
+
+## Quick start (Lark)
+
+```ts
+import { ChannelPlugin } from "agent-channel-kit";
+import { LarkChannel } from "agent-channel-kit/lark";
+
+const lark = new LarkChannel({
+  appId: process.env.LARK_APP_ID!,
+  appSecret: process.env.LARK_APP_SECRET!,
+  brand: "lark",
+});
+
+const channels = new ChannelPlugin({ channels: [lark] });
+
+channels.on("message", async (message) => {
+  console.log(message.conversationId, message.senderId, message.text);
+  await lark.send(
+    message.conversationId,
+    { markdown: "Working on it..." },
+    { replyTo: message.id },
+  );
+});
+
+await channels.start();
+```
+
+## Core model
+
+### `Channel`
+
+An abstract base class implemented by every provider:
+
+- `start()` / `stop()` — connection lifecycle
+- `send(target, content, options?)` — send a message; returns `{ messageId }`
+- `update(messageId, content)` — update an existing message
+- optional `addReaction` / `removeReaction`
+- typed `on(event, listener)` for `message`, `action`, `reaction`, `joined`, `rejected`,
+  `error` and `connectionState`
+
+Each channel exposes `capabilities`, including whether it supports edits, reactions, threads,
+attachments and which rich content blocks it can render.
+
+### `ChannelMessage`
+
+Normalized inbound data:
+
+- `id`, `channelId`, `conversationId`, `conversationKind`
+- `senderId`, optional `senderName`
+- `text`
+- `blocks` — normalized content blocks
+- `attachments` — provider resource references
+- `replyToId`, `rootId`, `threadId`, `timestamp`
+- `providerData` — raw provider data for adapter-private use; do not feed it to a model by default
+
+### Content blocks
+
+`send` and `update` accept a string or a `ChannelContent` value:
+
+```ts
+await lark.send(chatId, {
+  blocks: [
+    { type: "markdown", text: "Deployment status" },
+    {
+      type: "table",
+      columns: [
+        { key: "service", label: "Service" },
+        { key: "status", label: "Status" },
+      ],
+      rows: [
+        { service: "api", status: "healthy" },
+        { service: "worker", status: "degraded" },
+      ],
+    },
+    { type: "image", source: { type: "key", key: "img_example" }, alt: "Dashboard" },
+  ],
+});
+```
+
+The AST also includes `text`, `code`, `keyValue` and `divider`. `{ markdown: "..." }` and
+`{ text: "..." }` are accepted as shorthand. Important:
+
+- Model output is untrusted content. Do not let a model construct provider-native card JSON,
+  approval actions or identity fields.
+- The Lark adapter maps tables to Card JSON 2.0 table components and images to image components.
+  Unsupported blocks are rejected by the adapter or must be degraded by the caller.
+- `{ provider: "lark", data: ... }` is an escape hatch for provider-native payloads. Prefer
+  the portable blocks.
+
+## Lark adapter
+
+`LarkChannel` is a thin wrapper over the official `@larksuiteoapi/node-sdk` channel:
+
+- WebSocket / webhook transport, reconnection and deduplication stay in the official SDK
+- incoming messages are converted to `ChannelMessage`
+- card button callbacks become `action` events
+- sending uses the official channel sender; updates and reactions are forwarded
+- `rawClient`, `getChatInfo`, `getChatMode`, `downloadResource` and `updateCard` are available
+  for provider-specific advanced use
+
+Lark messages are requested with the SDK's `createLarkChannel`; its `policy`, `safety`,
+`outbound`, `logger` and connection options can be passed through.
+
+### Rich content and streaming
+
+Markdown support in Lark cards is a subset of CommonMark. Do not assume GFM tables, images or
+arbitrary HTML render correctly:
+
+- tables become native table components
+- images are uploaded (or an existing `img_key` is used) and become image components
+- code is rendered as a fenced code block
+- streaming continues to use the provider's text/card stream; complex blocks should be rendered
+  after their content is complete
+
+Uploaded files and generated HTML are deliberately not auto-converted in `0.1.0`.
+
+## Publish hygiene
+
+This is a public repository. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before adding examples,
+fixtures, logs or documentation. Do not include internal organization or project names, customer
+data, private URLs, credentials or production logs.
+
+## License
+
+MIT

@@ -1,0 +1,51 @@
+{
+  "name": "agent-channel-kit",
+  "version": "0.1.0",
+  "description": "Provider-neutral messaging channel abstractions with a first-party Lark/Feishu adapter.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/locustbaby/agent-channel-kit.git"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./lark": {
+      "types": "./dist/lark/index.d.ts",
+      "import": "./dist/lark/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CONTRIBUTING.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "prepare": "npm run build"
+  },
+  "peerDependencies": {
+    "@larksuiteoapi/node-sdk": ">=1.74.0"
+  },
+  "peerDependenciesMeta": {
+    "@larksuiteoapi/node-sdk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@larksuiteoapi/node-sdk": "1.78.0",
+    "@types/node": "^22.20.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
