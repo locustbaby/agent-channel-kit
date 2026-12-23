@@ -125,6 +125,40 @@ await lark.update(messageId, { blocks: markdownToBlocks(finalMarkdown) });
 The same helper can be used with `send`. It only translates recognized Markdown structures;
 unrecognized content stays in a Markdown block and is handled by the provider adapter.
 
+### Chat helpers
+
+`agent-channel-kit/chat` contains provider-neutral helpers for turning normalized messages into
+model input and for streaming one live reply:
+
+```ts
+import { ReplyStream, promptContextFromMessage, renderPromptEnvelope } from "agent-channel-kit/chat";
+
+const prompt = renderPromptEnvelope({
+  context: promptContextFromMessage(message, { senderName: "Alice" }),
+  userInput: { text: "check the deployment" },
+});
+
+const reply = new ReplyStream({
+  channel: lark,                 // any Channel with send/update
+  conversationId: message.conversationId,
+  replyTo: message.id,
+  textLimit: 8_000,
+  throttleMs: 500,
+});
+
+await reply.start("Thinking");
+await reply.update(partialMarkdown);
+await reply.finish(finalMarkdown);
+```
+
+`renderPromptEnvelope` serializes context, optional instructions, related messages, cards and
+user input as escaped JSON sections (`<channel_context>`, `<user_input>`, ...). It never
+interpolates user text into prose, so a message cannot close a section by containing markup.
+
+`ReplyStream` owns the initial send, duplicate-preview suppression, throttling, preview limits,
+the final block-rich update and its Markdown fallback. Long final replies are sent as one
+separate Markdown message. The default block formatter is `markdownToBlocks`.
+
 ## Lark adapter
 
 `LarkChannel` is a thin wrapper over the official `@larksuiteoapi/node-sdk` channel:

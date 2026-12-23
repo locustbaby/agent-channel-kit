@@ -16,6 +16,10 @@
     "./lark": {
       "types": "./dist/lark/index.d.ts",
       "import": "./dist/lark/index.js"
+    },
+    "./chat": {
+      "types": "./dist/chat/index.d.ts",
+      "import": "./dist/chat/index.js"
     }
   },
   "files": [
