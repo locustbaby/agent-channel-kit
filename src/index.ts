@@ -28,3 +28,5 @@ export type { ChannelEventMap } from "./events.js";
 export { markdownToBlocks } from "./markdown.js";
 export { ChannelPlugin } from "./plugin.js";
 export type { ChannelPluginOptions } from "./plugin.js";
+export { MessageFeed } from "./feed.js";
+export type { ChannelMessageFeed } from "./feed.js";

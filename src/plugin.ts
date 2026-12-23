@@ -1,5 +1,8 @@
 import type { AnyChannel } from "./channel.js";
+import type { ChannelMessage } from "./message.js";
 import { ChannelEventSource } from "./event-source.js";
+import { MessageFeed, type ChannelMessageFeed } from "./feed.js";
+import { ConversationHandle, conversationRefFromMessage, type ConversationChannel } from "./chat/conversation.js";
 
 export interface ChannelPluginOptions {
   readonly channels: readonly AnyChannel[];
@@ -39,6 +42,22 @@ export class ChannelPlugin extends ChannelEventSource {
       channel.on("error", (error) => this.emit("error", error));
       channel.on("connectionState", (event) => this.emit("connectionState", event));
     }
+  }
+
+  /**
+   * Open an async feed of inbound messages. Unlike a listener awaiting a long
+   * handler, this feed only buffers: consuming it slowly does not block other
+   * events, and callers can send at any time through a ConversationHandle.
+   */
+  messages(filter?: (message: ChannelMessage) => boolean): ChannelMessageFeed {
+    return new MessageFeed(this, filter);
+  }
+
+  /** Address one conversation so a higher-level plugin can send independently. */
+  conversation(message: ChannelMessage): ConversationHandle {
+    const channel = this.channels.find((candidate) => candidate.id === message.channelId);
+    if (channel === undefined) throw new TypeError(`Unknown channel: ${message.channelId}`);
+    return new ConversationHandle(channel as unknown as ConversationChannel, conversationRefFromMessage(message));
   }
 
   get started(): boolean {

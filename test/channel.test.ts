@@ -151,3 +151,61 @@ test("unsubscribe stops delivery", async () => {
 
   assert.deepEqual(received, ["a"]);
 });
+
+test("ChannelPlugin message feed buffers while a consumer works, without blocking sends", async () => {
+  const channel = new FakeChannel("one");
+  const plugin = new ChannelPlugin({ channels: [channel] });
+  const feed = plugin.messages((message) => message.conversationId === "c1");
+  const iterator = feed[Symbol.asyncIterator]();
+  const first = iterator.next();
+
+  channel.message(new ChannelMessage({ id: "m1", channelId: "one", conversationId: "c1", senderId: "u1", text: "one" }));
+  assert.equal((await first).value?.id, "m1");
+
+  // The caller is busy after taking m1. A new inbound message is buffered and
+  // an outbound message can still be sent through the conversation handle.
+  channel.message(new ChannelMessage({ id: "m2", channelId: "one", conversationId: "c1", senderId: "u2", text: "two" }));
+  channel.message(new ChannelMessage({ id: "ignored", channelId: "one", conversationId: "c2", senderId: "u1", text: "" }));
+  const handle = plugin.conversation(new ChannelMessage({ id: "m1", channelId: "one", conversationId: "c1", senderId: "u1", text: "one" }));
+  await handle.send({ markdown: "outbound while busy" });
+  assert.deepEqual(channel.sends.at(-1), {
+    target: "c1",
+    content: { markdown: "outbound while busy" },
+    options: undefined,
+  });
+
+  assert.equal((await iterator.next()).value?.id, "m2");
+  const pending = iterator.next();
+  feed.close();
+  assert.equal((await pending).done, true);
+});
+
+test("ConversationHandle sends independently and replies in the message's thread", async () => {
+  const channel = new FakeChannel("one");
+  const plugin = new ChannelPlugin({ channels: [channel] });
+  const message = new ChannelMessage({
+    id: "om_1",
+    channelId: "one",
+    conversationId: "oc_1",
+    conversationKind: "thread",
+    threadId: "omt_1",
+    senderId: "ou_1",
+    text: "hello",
+  });
+  const handle = plugin.conversation(message);
+
+  await handle.reply(message, { markdown: "reply" });
+  assert.deepEqual(channel.sends.at(-1), {
+    target: "oc_1",
+    content: { markdown: "reply" },
+    options: { replyTo: "om_1", replyInThread: true },
+  });
+  await handle.send({ text: "independent send" });
+  assert.equal(channel.sends.at(-1)?.options, undefined);
+
+  const other = new ChannelMessage({ id: "om_2", channelId: "one", conversationId: "oc_2", senderId: "ou_1", text: "" });
+  assert.throws(() => handle.reply(other, { text: "wrong" }), /does not belong/u);
+  assert.throws(() => plugin.conversation(new ChannelMessage({
+    id: "om_3", channelId: "missing", conversationId: "oc_1", senderId: "ou_1", text: "",
+  })), /Unknown channel/u);
+});

@@ -125,6 +125,38 @@ await lark.update(messageId, { blocks: markdownToBlocks(finalMarkdown) });
 The same helper can be used with `send`. It only translates recognized Markdown structures;
 unrecognized content stays in a Markdown block and is handled by the provider adapter.
 
+### Duplex hooks for higher-level plugins
+
+The kit does not own an agent loop or assume one message = one reply. A higher-level plugin can
+consume a buffered inbound feed and send through a conversation handle at any time:
+
+```ts
+import { ChannelPlugin } from "agent-channel-kit";
+
+const plugin = new ChannelPlugin({ channels: [lark] });
+const feed = plugin.messages((message) => message.conversationId === "oc_team");
+
+for await (const message of feed) {
+  const conversation = plugin.conversation(message);
+  // Receiving stays independent of how long this handler works.
+  void replyLater(conversation, message);
+}
+
+async function replyLater(conversation, message) {
+  await conversation.reply(message, { markdown: "Working on it" });
+  await conversation.send({ markdown: "Still running..." });
+}
+```
+
+- `plugin.messages(filter?)` returns a buffered async feed. Its listener only enqueues, so a slow
+  consumer cannot block transport events. Call `close()` when done.
+- `plugin.conversation(message)` returns a long-lived `ConversationHandle`: `send`, `reply`,
+  `update`, `stream` and a stable `key`.
+- `ConversationHandle.reply` defaults to the message's thread; `send` is independent of any
+  inbound turn.
+- No queue, persistence, turn state or agent scheduler is implied. Those belong to a higher-level
+  plugin.
+
 ### Chat helpers
 
 `agent-channel-kit/chat` contains provider-neutral helpers for turning normalized messages into
